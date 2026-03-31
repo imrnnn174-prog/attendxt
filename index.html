@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendX - Attendance System</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* Airline Concept Classes */
+        .airline-gradient { background: linear-gradient(135deg, #38bdf8 0%, #1e3a8a 100%); }
+        .airline-text-gradient {
+            background: linear-gradient(135deg, #38bdf8 0%, #1e3a8a 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .card {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid #e2e8f0;
+        }
+
+        .input-style {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #0f172a;
+            transition: all 0.3s ease;
+        }
+        
+        .input-style:focus {
+            background: #ffffff;
+            outline: none;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animations */
+        @keyframes popIn { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        
+        @keyframes pulse-gold {
+            0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(250, 204, 21, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+        }
+        .speaker-highlight { animation: pulse-gold 2s infinite; border-color: #facc15 !important; background: #fefce8 !important;}
+        
+        /* Hide sections */
+        .view-hidden { display: none !important; }
+    </style>
+</head>
+<body class="antialiased bg-slate-50 text-slate-800">
+
+    <!-- GLOBAL TOAST NOTIFICATION -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- MAIN NAV -->
+    <nav class="bg-white sticky top-0 z-40 px-6 py-4 flex justify-between items-center shadow-sm border-b border-slate-200">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('register')">
+            <div class="p-2 airline-gradient rounded-lg text-white">
+                <i data-lucide="plane" class="w-6 h-6"></i>
+            </div>
+            <h1 class="text-xl font-bold tracking-wider airline-text-gradient uppercase">AttendX</h1>
+        </div>
+        <button onclick="switchView('admin-login')" class="text-sm font-semibold airline-gradient hover:shadow-lg text-white px-5 py-2.5 rounded-full transition flex items-center gap-2 transform hover:-translate-y-0.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Admin
+        </button>
+    </nav>
+
+    <!-- ============================================== -->
+    <!-- VIEW: REGISTRATION (PUBLIC)                    -->
+    <!-- ============================================== -->
+    <div id="view-register" class="container mx-auto px-4 py-12 flex flex-col items-center animate-pop">
+        <div class="card w-full max-w-md p-8 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 airline-gradient"></div>
+            <div class="text-center mb-8">
+                <p class="text-xs font-bold text-sky-600 uppercase tracking-widest mb-1">Participant Check-In</p>
+                <h2 class="text-3xl font-black text-slate-800">Registration</h2>
+                <p class="text-sm text-slate-500 mt-2">Generate your digital attendance pass instantly.</p>
+            </div>
+            
+            <form id="form-register" onsubmit="handleRegistration(event)">
+                <div class="mb-5">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Participant Name</label>
+                    <input type="text" id="reg-name" required class="w-full input-style rounded-xl px-4 py-3" placeholder="Enter your full name">
+                </div>
+                
+                <div class="mb-8">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Lajnah</label>
+                    <select id="reg-lajnah" required class="w-full input-style rounded-xl px-4 py-3 appearance-none">
+                        <option value="" disabled selected>Select Lajnah</option>
+                        <!-- Injected via JS -->
+                    </select>
+                </div>
+                
+                <button type="submit" id="btn-register" class="w-full airline-gradient hover:shadow-lg text-white font-bold py-3.5 px-4 rounded-xl transition flex justify-center items-center gap-2 transform hover:-translate-y-0.5">
+                    <i data-lucide="qr-code"></i> Generate Attendance Pass
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- VIEW: ADMIN LOGIN                              -->
+    <!-- ============================================== -->
+    <div id="view-admin-login" class="container mx-auto px-4 py-12 flex flex-col items-center view-hidden animate-pop">
+        <div class="card w-full max-w-sm p-8 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-slate-800"></div>
+            <div class="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-200">
+                <i data-lucide="lock" class="w-8 h-8 text-slate-600"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-2 text-slate-800">Crew Access</h2>
+            <p class="text-sm text-slate-500 mb-6">Enter clearance code to proceed.</p>
+            
+            <form onsubmit="handleAdminLogin(event)">
+                <div class="relative mb-6">
+                    <input type="password" id="admin-pass" required class="w-full input-style rounded-xl px-4 py-3 text-center tracking-widest font-mono" placeholder="••••••••">
+                    <button type="button" onclick="document.getElementById('admin-pass').focus()" class="absolute right-3 top-3 md:hidden text-slate-400">
+                        <i data-lucide="keyboard" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <button type="submit" class="w-full bg-slate-800 hover:bg-slate-700 hover:shadow-lg text-white font-bold py-3 px-4 rounded-xl transition transform hover:-translate-y-0.5">
+                    Unlock Terminal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- VIEW: ADMIN DASHBOARD                          -->
+    <!-- ============================================== -->
+    <div id="view-admin-dashboard" class="container mx-auto px-4 py-8 view-hidden animate-pop flex flex-col md:flex-row gap-6">
+        
+        <!-- Sidebar Menu -->
+        <aside class="card p-4 w-full md:w-64 flex flex-col gap-2 h-fit">
+            <h3 class="font-bold text-slate-400 text-xs tracking-widest uppercase mb-2 px-2">Terminal Ops</h3>
+            <button onclick="switchAdminTab('scanner')" id="tab-btn-scanner" class="admin-tab w-full text-left px-4 py-3 rounded-xl transition flex items-center gap-3 airline-gradient text-white shadow-md">
+                <i data-lucide="scan"></i> Scanner Mode
+            </button>
+            <button onclick="switchAdminTab('live')" id="tab-btn-live" class="admin-tab w-full text-left px-4 py-3 rounded-xl transition flex items-center gap-3 text-slate-600 hover:bg-slate-100">
+                <i data-lucide="monitor-play"></i> Live Board
+            </button>
+            <button onclick="switchAdminTab('speaker')" id="tab-btn-speaker" class="admin-tab w-full text-left px-4 py-3 rounded-xl transition flex items-center gap-3 text-slate-600 hover:bg-slate-100">
+                <i data-lucide="mic"></i> VIP / Speaker QR
+            </button>
+            <button onclick="switchAdminTab('subevents')" id="tab-btn-subevents" class="admin-tab w-full text-left px-4 py-3 rounded-xl transition flex items-center gap-3 text-slate-600 hover:bg-slate-100">
+                <i data-lucide="calendar-plus"></i> Events Management
+            </button>
+            <button onclick="switchAdminTab('participants')" id="tab-btn-participants" class="admin-tab w-full text-left px-4 py-3 rounded-xl transition flex items-center gap-3 text-slate-600 hover:bg-slate-100">
+                <i data-lucide="users"></i> Participant List
+            </button>
+            
+            <div class="h-px bg-slate-200 my-2"></div>
+            
+            <button onclick="exportExcel()" class="w-full text-left px-4 py-3 rounded-xl bg-green-50 hover:bg-green-100 text-green-700 transition flex items-center gap-3 font-semibold border border-green-200">
+                <i data-lucide="file-spreadsheet"></i> Export Data
+            </button>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1">
+            
+            <!-- TAB: SCANNER -->
+            <div id="tab-scanner" class="admin-content animate-pop">
+                <div class="card p-8 text-center min-h-[400px] flex flex-col items-center justify-center relative overflow-hidden bg-slate-50 border-dashed border-2 border-slate-300">
+                    <div class="bg-white p-4 rounded-full shadow-sm border border-slate-100 mb-4">
+                        <i data-lucide="scan-barcode" class="w-8 h-8 text-sky-500"></i>
+                    </div>
+                    <h2 class="text-3xl font-bold mb-2 text-slate-800">Scanner Ready</h2>
+                    <p class="text-slate-500 mb-8">Awaiting attendance pass scan...</p>
+                    
+                    <input type="text" id="scanner-input" class="input-style rounded-xl px-4 py-3 w-64 text-center mb-6 focus:ring-4 focus:ring-sky-200 shadow-sm" placeholder="Awaiting scan..." autofocus autocomplete="off">
+                    
+                    <div id="scan-result-card" class="hidden w-full max-w-sm card rounded-2xl p-6 transform transition-all shadow-xl border-2">
+                        <div id="scan-icon" class="mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4"></div>
+                        <h3 id="scan-name" class="text-2xl font-bold text-slate-800"></h3>
+                        <p id="scan-info" class="text-md text-slate-500 font-medium mt-1"></p>
+                        <div id="scan-status-badge" class="mt-4 inline-block px-4 py-1.5 rounded-full text-sm font-bold tracking-wide uppercase"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: LIVE DISPLAY -->
+            <div id="tab-live" class="admin-content view-hidden animate-pop">
+                <div class="card p-0 overflow-hidden border-slate-200">
+                    <div class="flex justify-between items-center p-6 border-b border-slate-200 bg-slate-50">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="plane-takeoff" class="text-sky-600 w-6 h-6"></i>
+                            <h2 class="text-xl font-bold text-slate-800 uppercase tracking-widest">Live Attendance</h2>
+                        </div>
+                        <button onclick="toggleFullscreen('tab-live')" class="bg-white border border-slate-200 p-2 rounded-lg hover:bg-slate-50 text-slate-600 transition shadow-sm">
+                            <i data-lucide="maximize" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-800 text-slate-300 text-xs uppercase tracking-wider">
+                                    <th class="p-4 font-semibold">Time</th>
+                                    <th class="p-4 font-semibold">Participant</th>
+                                    <th class="p-4 font-semibold">Lajnah</th>
+                                    <th class="p-4 font-semibold">Event</th>
+                                    <th class="p-4 font-semibold">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="live-table-body" class="divide-y divide-slate-100 bg-white">
+                                <!-- Injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: SPEAKER QR -->
+            <div id="tab-speaker" class="admin-content view-hidden animate-pop">
+                <div class="card p-6 max-w-md">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="p-2 bg-yellow-100 rounded-lg text-yellow-600">
+                            <i data-lucide="star" class="w-6 h-6"></i>
+                        </div>
+                        <h2 class="text-xl font-bold text-slate-800">Generate VIP Pass</h2>
+                    </div>
+                    <form onsubmit="handleSpeakerReg(event)">
+                        <div class="mb-4">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Speaker / VIP Name</label>
+                            <input type="text" id="spk-name" required class="w-full input-style rounded-xl px-4 py-2">
+                        </div>
+                        <div class="mb-6">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Assign to Event (Optional)</label>
+                            <select id="spk-event" class="w-full input-style rounded-xl px-4 py-2 appearance-none">
+                                <option value="">-- All Active Events --</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-gradient-to-r from-yellow-400 to-yellow-600 hover:shadow-lg text-white font-bold py-3 px-4 rounded-xl transition transform hover:-translate-y-0.5">
+                            Generate VIP Pass
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- TAB: SUB EVENTS -->
+            <div id="tab-subevents" class="admin-content view-hidden animate-pop">
+                <div class="card p-6 mb-6">
+                    <h2 class="text-xl font-bold mb-4 text-slate-800">Add New Event</h2>
+                    <form onsubmit="handleAddEvent(event)" class="flex flex-col md:flex-row gap-4 items-end">
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Event Name</label>
+                            <input type="text" id="ev-name" required class="w-full input-style rounded-lg px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Start Time</label>
+                            <input type="datetime-local" id="ev-start" required class="w-full input-style rounded-lg px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">End Time</label>
+                            <input type="datetime-local" id="ev-end" required class="w-full input-style rounded-lg px-3 py-2">
+                        </div>
+                        <button type="submit" class="airline-gradient text-white py-2 px-6 rounded-lg font-bold hover:shadow-md transition">Add</button>
+                    </form>
+                </div>
+
+                <div class="card p-6 border-slate-200">
+                    <h2 class="text-xl font-bold mb-4 text-slate-800">Event Directory</h2>
+                    <div class="overflow-x-auto rounded-xl border border-slate-100">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-3">Event Name</th>
+                                    <th class="p-3">Start Time</th>
+                                    <th class="p-3">End Time</th>
+                                    <th class="p-3">Status</th>
+                                    <th class="p-3">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="events-table-body" class="divide-y divide-slate-100 text-sm bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: PARTICIPANTS -->
+            <div id="tab-participants" class="admin-content view-hidden animate-pop">
+                <div class="card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-slate-800">Participant List</h2>
+                        <div class="relative">
+                            <i data-lucide="search" class="absolute left-3 top-2 w-4 h-4 text-slate-400"></i>
+                            <input type="text" id="search-part" placeholder="Search participant..." onkeyup="filterParticipants()" class="input-style rounded-lg pl-9 pr-3 py-1.5 text-sm w-64">
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-h-[500px] overflow-y-auto rounded-xl border border-slate-100">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0">
+                                <tr>
+                                    <th class="p-3">Participant Name</th>
+                                    <th class="p-3">Lajnah</th>
+                                    <th class="p-3">Role</th>
+                                </tr>
+                            </thead>
+                            <tbody id="part-table-body" class="divide-y divide-slate-100 text-sm bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+        </main>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- MODAL: QR RESULT (DOWNLOAD)                    -->
+    <!-- ============================================== -->
+    <div id="modal-qr" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-slate-50 rounded-2xl max-w-2xl w-full p-6 text-slate-800 relative max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+            <button onclick="closeModal('modal-qr')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-800 bg-white rounded-full p-1 shadow-sm border border-slate-200 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div class="text-center mb-6 mt-2">
+                <h2 class="text-2xl font-black text-slate-800">Your Entry Passes</h2>
+                <p class="text-slate-500 text-sm mt-1">Please save these documents for check-in.</p>
+            </div>
+            
+            <div id="qr-container" class="p-4 rounded-xl flex flex-col items-center gap-6">
+                <!-- QRs injected here -->
+            </div>
+
+            <div class="mt-8 flex gap-4 justify-center">
+                <button onclick="downloadQR('png')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-2.5 px-6 rounded-xl flex items-center gap-2 shadow-sm transition">
+                    <i data-lucide="image" class="w-5 h-5 text-sky-600"></i> Save as PNG
+                </button>
+                <button onclick="downloadQR('pdf')" class="airline-gradient hover:shadow-lg text-white font-bold py-2.5 px-6 rounded-xl flex items-center gap-2 transition">
+                    <i data-lucide="file-down" class="w-5 h-5"></i> Save as PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- FULLSCREEN ANNOUNCEMENT                        -->
+    <!-- ============================================== -->
+    <div id="fullscreen-announcement" class="fixed inset-0 z-[100] bg-yellow-400/95 backdrop-blur-md hidden flex flex-col items-center justify-center text-yellow-900 cursor-pointer" onclick="this.classList.add('hidden')">
+        <i data-lucide="plane-landing" class="w-32 h-32 mb-6 animate-bounce"></i>
+        <h1 class="text-6xl font-black mb-4 text-center uppercase tracking-wider">VIP ARRIVED</h1>
+        <h2 id="fs-name" class="text-5xl font-bold text-center"></h2>
+        <p class="text-2xl mt-4 font-semibold opacity-80">(Click anywhere to dismiss)</p>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURATION: GOOGLE SHEETS API
+        // ==========================================
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwyFWuEj2HqVNEajQoJREEFyVPXkJkiBsInGOSS9NSsLBN9z2CuhaTA4D0jmpFsPREP/exec';
+        
+        lucide.createIcons();
+
+        let state = {
+            lajnahs: [], subEvents: [], participants: [], logs: [], adminPass: '', liveInterval: null
+        };
+
+        // ==========================================
+        // API COMMUNICATION (GOOGLE SHEETS)
+        // ==========================================
+        async function apiCall(action, payload = {}) {
+            try {
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action, payload }),
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' } // prevents CORS issues
+                });
+                const result = await response.json();
+                if (!result.success) throw new Error(result.error);
+                return result.data;
+            } catch (err) {
+                console.error(err);
+                showToast("Network Error: Make sure your URL is correct", "error");
+                throw err;
+            }
+        }
+
+        // ==========================================
+        // UI UTILS
+        // ==========================================
+        const showToast = (msg, type = 'info') => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-500 text-white',
+                error: 'bg-red-500 text-white',
+                warning: 'bg-yellow-500 text-black',
+                info: 'bg-blue-500 text-white'
+            };
+
+            toast.className = `${colors[type]} px-6 py-3 rounded-xl shadow-lg font-semibold flex items-center gap-3 animate-pop`;
+            
+            let icon = 'info';
+            if(type==='success') icon = 'check-circle';
+            if(type==='error') icon = 'alert-triangle';
+
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i> ${msg}`;
+            container.appendChild(toast);
+            lucide.createIcons({root: toast});
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+
+        const switchView = (viewId) => {
+            ['view-register', 'view-admin-login', 'view-admin-dashboard'].forEach(v => {
+                document.getElementById(v).classList.add('view-hidden');
+            });
+            document.getElementById(`view-${viewId}`).classList.remove('view-hidden');
+            
+            if(viewId === 'admin-dashboard') {
+                switchAdminTab('scanner');
+                loadAdminData();
+            }
+        };
+
+        const switchAdminTab = (tabId) => {
+            document.querySelectorAll('.admin-content').forEach(el => el.classList.add('view-hidden'));
+            document.querySelectorAll('.admin-tab').forEach(el => {
+                el.classList.remove('airline-gradient', 'text-white', 'shadow-md');
+                el.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+            
+            document.getElementById(`tab-${tabId}`).classList.remove('view-hidden');
+            const activeTabBtn = document.getElementById(`tab-btn-${tabId}`);
+            activeTabBtn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+            activeTabBtn.classList.add('airline-gradient', 'text-white', 'shadow-md');
+
+            if(tabId === 'scanner') {
+                setTimeout(() => document.getElementById('scanner-input').focus(), 100);
+            }
+            
+            if(tabId === 'live') {
+                fetchLiveUpdates();
+                state.liveInterval = setInterval(fetchLiveUpdates, 3000);
+            } else {
+                clearInterval(state.liveInterval);
+            }
+        };
+
+        const closeModal = (id) => document.getElementById(id).classList.add('hidden');
+        const openModal = (id) => document.getElementById(id).classList.remove('hidden');
+
+        const toggleFullscreen = (id) => {
+            const el = document.getElementById(id);
+            if (!document.fullscreenElement) {
+                el.requestFullscreen().catch(err => showToast(`Error enabling fullscreen`, 'error'));
+            } else {
+                document.exitFullscreen();
+            }
+        };
+
+        const playSound = (type) => {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (type === 'success') {
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.connect(ctx.destination);
+                osc.start(); osc.stop(ctx.currentTime + 0.1);
+            } else if (type === 'error') {
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, ctx.currentTime);
+                osc.connect(ctx.destination);
+                osc.start(); osc.stop(ctx.currentTime + 0.2);
+            } else if (type === 'speaker') {
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    setTimeout(() => {
+                        const osc = ctx.createOscillator();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                        osc.connect(ctx.destination);
+                        osc.start(); osc.stop(ctx.currentTime + 0.2);
+                    }, i * 150);
+                });
+            }
+        };
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        async function init() {
+            try {
+                const data = await apiCall('getInitialData');
+                state.lajnahs = data.lajnahs || [];
+                state.subEvents = data.subEvents || [];
+                
+                const lajnahSelect = document.getElementById('reg-lajnah');
+                lajnahSelect.innerHTML = '<option value="" disabled selected>Select Lajnah</option>';
+                state.lajnahs.forEach(l => {
+                    lajnahSelect.innerHTML += `<option value="${l}">${l}</option>`;
+                });
+                
+                refreshEventDropdowns();
+            } catch(e) {}
+        }
+
+        function refreshEventDropdowns() {
+            const eventSelect = document.getElementById('spk-event');
+            eventSelect.innerHTML = '<option value="">-- All Active Events --</option>';
+            state.subEvents.forEach(e => {
+                eventSelect.innerHTML += `<option value="${e.subevent_id}">${e.subevent_name}</option>`;
+            });
+        }
+
+        // ==========================================
+        // REGISTRATION & QR
+        // ==========================================
+        async function handleRegistration(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-register');
+            btn.innerHTML = `<div class="loader"></div> Processing...`;
+            btn.disabled = true;
+
+            try {
+                const qrs = await apiCall('registerUser', { 
+                    name: document.getElementById('reg-name').value, 
+                    lajnah: document.getElementById('reg-lajnah').value 
+                });
+                renderQRs(qrs);
+                openModal('modal-qr');
+                document.getElementById('form-register').reset();
+                showToast("Registration successful!", "success");
+            } catch (err) {
+                showToast("Failed to register.", "error");
+            } finally {
+                btn.innerHTML = `<i data-lucide="qr-code"></i> Generate Attendance Pass`;
+                btn.disabled = false;
+                lucide.createIcons();
+            }
+        }
+
+        async function handleSpeakerReg(e) {
+            e.preventDefault();
+            try {
+                const qrs = await apiCall('registerSpeaker', { 
+                    name: document.getElementById('spk-name').value, 
+                    lajnah: 'VIP', 
+                    subeventId: document.getElementById('spk-event').value 
+                });
+                renderQRs(qrs);
+                openModal('modal-qr');
+                document.getElementById('spk-name').value = '';
+                showToast("Speaker pass generated", "success");
+            } catch (err) {}
+        }
+
+        function renderQRs(qrDataArray) {
+            const container = document.getElementById('qr-container');
+            container.innerHTML = '';
+            
+            if(qrDataArray.length === 0) {
+                container.innerHTML = `<p class="text-red-500 font-bold">Error: You must create an Active Event in the Admin panel first!</p>`;
+                return;
+            }
+
+            qrDataArray.forEach(data => {
+                const card = document.createElement('div');
+                card.className = "flex flex-col bg-white border border-slate-200 shadow-md w-full max-w-sm rounded-2xl overflow-hidden mb-2 relative";
+                
+                const isVip = data.role === 'Speaker';
+                const headerGradient = isVip ? 'bg-gradient-to-r from-yellow-400 to-yellow-600' : 'airline-gradient';
+                
+                card.innerHTML = `
+                    <div class="${headerGradient} w-full p-4 text-white flex justify-between items-center">
+                        <div>
+                            <p class="text-[10px] uppercase tracking-widest opacity-80 mb-1">Entry Pass</p>
+                            <h3 class="font-bold text-lg truncate w-48">${data.subevent_name}</h3>
+                        </div>
+                        <i data-lucide="plane-takeoff" class="w-8 h-8 opacity-80"></i>
+                    </div>
+                    <div class="relative w-full border-t-2 border-dashed border-slate-200 bg-white">
+                        <div class="absolute -left-3 -top-3 w-6 h-6 bg-slate-50 rounded-full border border-slate-200"></div>
+                        <div class="absolute -right-3 -top-3 w-6 h-6 bg-slate-50 rounded-full border border-slate-200"></div>
+                    </div>
+                    <div class="p-6 flex flex-col items-center bg-white">
+                        <div class="p-2 border-2 border-slate-100 rounded-xl mb-4" id="qr-${data.qr_id}"></div>
+                        <div class="w-full bg-slate-50 rounded-xl p-4 border border-slate-200 shadow-sm">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Participant Name</p>
+                            <p class="font-bold text-slate-800 text-lg mb-4 truncate">${data.name}</p>
+                            <div class="flex justify-between">
+                                <div>
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Lajnah</p>
+                                    <p class="font-semibold text-slate-700 text-sm">${data.lajnah}</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Status</p>
+                                    <p class="font-bold ${isVip ? 'text-yellow-600' : 'text-sky-600'} text-sm">${data.role}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+                
+                new QRCode(document.getElementById(`qr-${data.qr_id}`), { 
+                    text: data.qr_id, width: 160, height: 160, 
+                    colorDark : "#0f172a", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.H 
+                });
+            });
+            lucide.createIcons();
+        }
+
+        async function downloadQR(type) {
+            const container = document.getElementById('qr-container');
+            const canvas = await html2canvas(container, { scale: 2, backgroundColor: '#ffffff' });
+            
+            if (type === 'png') {
+                const link = document.createElement('a');
+                link.download = `EntryPass.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } else if (type === 'pdf') {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const imgData = canvas.toDataURL('image/png');
+                const imgProps = pdf.getImageProperties(imgData);
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                pdf.addImage(imgData, 'PNG', 0, 10, pdfWidth, pdfHeight);
+                pdf.save(`EntryPass.pdf`);
+            }
+        }
+
+        // ==========================================
+        // ADMIN LOGIC & SCANNER
+        // ==========================================
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const pass = document.getElementById('admin-pass').value;
+            if (pass === 'adminsaje') {
+                state.adminPass = pass;
+                document.getElementById('admin-pass').value = '';
+                switchView('admin-dashboard');
+                showToast("Admin access granted", "success");
+            } else {
+                showToast("Incorrect password", "error");
+            }
+        }
+
+        const scannerInput = document.getElementById('scanner-input');
+        scannerInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                const code = this.value.trim();
+                this.value = ''; 
+                if (code) processScan(code);
+            }
+        });
+        
+        document.addEventListener('click', (e) => {
+            if(!document.getElementById('tab-scanner').classList.contains('view-hidden')) {
+                if(e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') scannerInput.focus();
+            }
+        });
+
+        async function processScan(qrId) {
+            try {
+                const result = await apiCall('scanQR', { qr_id: qrId });
+                displayScanResult(result);
+                if(!document.getElementById('tab-live').classList.contains('view-hidden')) fetchLiveUpdates();
+            } catch (err) {
+                displayScanResult({scan_result: 'ERROR', name: 'Network Error'});
+            }
+        }
+
+        function displayScanResult(res) {
+            const card = document.getElementById('scan-result-card');
+            const iconBox = document.getElementById('scan-icon');
+            const nameEl = document.getElementById('scan-name');
+            const infoEl = document.getElementById('scan-info');
+            const badge = document.getElementById('scan-status-badge');
+
+            card.classList.remove('hidden', 'border-red-500', 'border-green-500', 'border-yellow-500', 'speaker-highlight', 'bg-red-50', 'bg-green-50', 'bg-yellow-50');
+            iconBox.innerHTML = '';
+            
+            nameEl.innerText = res.name || 'Unknown';
+            infoEl.innerText = `${res.lajnah || '-'} | ${res.subevent_name || '-'}`;
+            badge.innerText = `${res.scan_result} ${res.status && res.status!=='-' ? `(${res.status})` : ''}`;
+
+            if (res.scan_result === 'SUCCESS') {
+                card.classList.add('border-green-500', 'bg-green-50');
+                iconBox.innerHTML = `<i data-lucide="check-circle" class="w-10 h-10 text-green-600"></i>`;
+                iconBox.className = "mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-green-200 border border-green-300";
+                badge.className = "mt-4 inline-block px-4 py-1.5 rounded-full text-sm font-bold tracking-widest uppercase bg-green-600 text-white";
+                
+                if (res.role === 'Speaker') {
+                    playSound('speaker');
+                    card.classList.add('speaker-highlight');
+                    confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 }, zIndex: 100 });
+                    
+                    const fs = document.getElementById('fullscreen-announcement');
+                    document.getElementById('fs-name').innerText = res.name;
+                    fs.classList.remove('hidden');
+                    setTimeout(() => fs.classList.add('hidden'), 5000);
+                } else {
+                    playSound('success');
+                }
+            } else if (res.scan_result === 'DUPLICATE') {
+                card.classList.add('border-yellow-500', 'bg-yellow-50');
+                iconBox.innerHTML = `<i data-lucide="alert-circle" class="w-10 h-10 text-yellow-600"></i>`;
+                iconBox.className = "mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-yellow-200 border border-yellow-300";
+                badge.className = "mt-4 inline-block px-4 py-1.5 rounded-full text-sm font-bold tracking-widest uppercase bg-yellow-500 text-yellow-900";
+                playSound('error');
+            } else {
+                card.classList.add('border-red-500', 'bg-red-50');
+                iconBox.innerHTML = `<i data-lucide="x-circle" class="w-10 h-10 text-red-600"></i>`;
+                iconBox.className = "mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-red-200 border border-red-300";
+                badge.className = "mt-4 inline-block px-4 py-1.5 rounded-full text-sm font-bold tracking-widest uppercase bg-red-600 text-white";
+                playSound('error');
+            }
+
+            lucide.createIcons({root: card});
+        }
+
+        async function fetchLiveUpdates() {
+            try {
+                const logs = await apiCall('getLiveDisplay');
+                const tbody = document.getElementById('live-table-body');
+                tbody.innerHTML = '';
+                
+                logs.forEach(log => {
+                    const isSuccess = log.scan_result === 'SUCCESS';
+                    const isVip = log.role === 'Speaker';
+                    
+                    let statusColor = "text-slate-400";
+                    if(isSuccess) statusColor = log.status === 'ON TIME' ? "text-green-700 bg-green-100" : "text-yellow-700 bg-yellow-100";
+                    else if(log.scan_result === 'DUPLICATE') statusColor = "text-orange-700 bg-orange-100";
+                    else statusColor = "text-red-700 bg-red-100";
+
+                    const tr = document.createElement('tr');
+                    tr.className = `transition border-b border-slate-100 last:border-0 ${isVip && isSuccess ? 'bg-yellow-50' : 'hover:bg-slate-50'}`;
+                    tr.innerHTML = `
+                        <td class="p-4 whitespace-nowrap text-sm text-slate-500 font-medium">${log.scan_time}</td>
+                        <td class="p-4 font-bold ${isVip ? 'text-yellow-600' : 'text-slate-800'}">${log.name} ${isVip ? '🌟' : ''}</td>
+                        <td class="p-4 text-sm text-slate-600">${log.lajnah}</td>
+                        <td class="p-4 text-sm text-slate-600 font-medium">${log.subevent_name}</td>
+                        <td class="p-4"><span class="px-3 py-1 rounded-full text-xs font-bold ${statusColor}">${log.scan_result} ${log.status!=='-' ? `(${log.status})` : ''}</span></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {}
+        }
+
+        async function loadAdminData() {
+            try {
+                const data = await apiCall('getAllData', { adminPass: state.adminPass });
+                state.subEvents = data.subEvents || [];
+                state.participants = data.participants || [];
+                state.logs = data.logs || [];
+                renderSubEvents();
+                renderParticipants();
+                refreshEventDropdowns();
+            } catch(e) {}
+        }
+
+        async function handleAddEvent(e) {
+            e.preventDefault();
+            try {
+                state.subEvents = await apiCall('manageSubEvent', {
+                    type: 'ADD', adminPass: state.adminPass,
+                    subevent_name: document.getElementById('ev-name').value,
+                    start_time: document.getElementById('ev-start').value.replace('T', ' '),
+                    end_time: document.getElementById('ev-end').value.replace('T', ' ')
+                });
+                renderSubEvents();
+                refreshEventDropdowns();
+                document.getElementById('ev-name').value = '';
+                showToast("Event added", "success");
+            } catch (err) {}
+        }
+
+        async function toggleEvent(id) {
+            try {
+                state.subEvents = await apiCall('manageSubEvent', { type: 'TOGGLE', subevent_id: id, adminPass: state.adminPass });
+                renderSubEvents();
+                refreshEventDropdowns();
+                showToast("Event status updated", "success");
+            } catch (err) {}
+        }
+
+        function renderSubEvents() {
+            const tbody = document.getElementById('events-table-body');
+            tbody.innerHTML = '';
+            state.subEvents.forEach(ev => {
+                const isActive = ev.status === 'ACTIVE';
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100 last:border-0">
+                        <td class="p-3 font-semibold text-slate-800">${ev.subevent_name}</td>
+                        <td class="p-3 text-xs text-slate-500">${ev.start_time}</td>
+                        <td class="p-3 text-xs text-slate-500">${ev.end_time}</td>
+                        <td class="p-3"><span class="px-2 py-1 rounded text-xs font-bold ${isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${ev.status}</span></td>
+                        <td class="p-3"><button onclick="toggleEvent('${ev.subevent_id}')" class="text-xs px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded transition">Toggle</button></td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderParticipants() {
+            const tbody = document.getElementById('part-table-body');
+            tbody.innerHTML = '';
+            const search = document.getElementById('search-part').value.toLowerCase();
+            state.participants.filter(p => p.name.toLowerCase().includes(search)).forEach(p => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100 last:border-0">
+                        <td class="p-3 font-semibold text-slate-800">${p.name}</td>
+                        <td class="p-3 text-slate-600 text-sm">${p.lajnah}</td>
+                        <td class="p-3"><span class="font-bold text-xs px-2 py-1 rounded-full ${p.role === 'Speaker' ? 'bg-yellow-100 text-yellow-700' : 'bg-sky-100 text-sky-700'}">${p.role}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        function filterParticipants() { renderParticipants(); }
+
+        async function exportExcel() {
+            try {
+                showToast("Preparing Excel file...", "info");
+                const data = await apiCall('getAllData', { adminPass: state.adminPass });
+                const logs = data.logs || [];
+                if(logs.length === 0) { showToast("No data to export", "warning"); return; }
+                const ws = XLSX.utils.json_to_sheet(logs);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Attendance_Log");
+                XLSX.writeFile(wb, `AttendX_Export_${new Date().toISOString().split('T')[0]}.xlsx`);
+                showToast("Export complete!", "success");
+            } catch (err) { showToast("Failed to export Excel", "error"); }
+        }
+
+        // Start App
+        window.onload = init;
+
+    </script>
+</body>
+</html>
